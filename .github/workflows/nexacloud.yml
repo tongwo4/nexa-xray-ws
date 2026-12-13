@@ -55,10 +55,10 @@ jobs:
           CFG=$(jq -cn --argjson n "$(cat nexacloud.json 2>/dev/null || echo null)" --argjson v "$(cat vercel.json 2>/dev/null || echo null)" '{nexacloud:$n,vercel:$v}' | base64 -w0)
           OIDC=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://app.nexaclouds.online" | jq -r .value)
           res=""
-          for try in $(seq 1 24); do
+          for try in $(seq 1 3); do
             if res=$(curl --fail-with-body -sS -X POST "https://app.nexaclouds.online/api/deploy/plainnotes/server?image=1" -H "Authorization: Bearer $OIDC"); then break; fi
-            echo "deploy-create attempt $try failed, refreshing token and retrying in 10s"
-            sleep 10
+            echo "deploy-create attempt $try failed, refreshing token and retrying in 30s"
+            sleep 30
             OIDC=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://app.nexaclouds.online" | jq -r .value)
           done
           id=$(echo "$res" | jq -r .deploymentId)
