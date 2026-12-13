@@ -54,10 +54,21 @@ jobs:
           docker buildx build --load --platform linux/amd64 --provenance=false --sbom=false --secret id=ncenv,src="$RUNNER_TEMP/nc.env" "${ARGS[@]}" -t nexacloud-app:build -f "$DF" .
           CFG=$(jq -cn --argjson n "$(cat nexacloud.json 2>/dev/null || echo null)" --argjson v "$(cat vercel.json 2>/dev/null || echo null)" '{nexacloud:$n,vercel:$v}' | base64 -w0)
           OIDC=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://app.nexaclouds.online" | jq -r .value)
-          res=$(curl --fail-with-body -sS -X POST "https://app.nexaclouds.online/api/deploy/plainnotes/server?image=1" -H "Authorization: Bearer $OIDC")
+          res=""
+          for try in $(seq 1 24); do
+            if res=$(curl --fail-with-body -sS -X POST "https://app.nexaclouds.online/api/deploy/plainnotes/server?image=1" -H "Authorization: Bearer $OIDC"); then break; fi
+            echo "deploy-create attempt $try failed, refreshing token and retrying in 10s"
+            sleep 10
+            OIDC=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://app.nexaclouds.online" | jq -r .value)
+          done
           id=$(echo "$res" | jq -r .deploymentId)
+          if [ -z "$id" ] || [ "$id" = "null" ]; then echo "deploy-create failed after retries: $res"; exit 1; fi
           echo "Sending the image to NexaCloud (deployment $id)"
-          docker save nexacloud-app:build | gzip -1 | curl --fail-with-body -sS -X POST -T - "$(echo "$res" | jq -r .uploadUrl)" -H "x-nc-deployment: $id" -H "x-nc-ticket: $(echo "$res" | jq -r .ticket)" -H "x-nc-config: $CFG" -H "content-type: application/gzip"
+          for try in 1 2 3 4; do
+            if docker save nexacloud-app:build | gzip -1 | curl --fail-with-body -sS -X POST -T - "$(echo "$res" | jq -r .uploadUrl)" -H "x-nc-deployment: $id" -H "x-nc-ticket: $(echo "$res" | jq -r .ticket)" -H "x-nc-config: $CFG" -H "content-type: application/gzip"; then break; fi
+            echo "image upload attempt $try failed, retrying in 15s"
+            sleep 15
+          done
           echo
           for i in $(seq 1 60); do
             sleep 5
