@@ -22,7 +22,7 @@ cat > /tmp/xray.json <<EOF
   "inbounds": [
     {
       "listen": "127.0.0.1",
-      "port": 10000,
+      "port": 10001,
       "protocol": "vless",
       "settings": {
         "clients": [ { "id": "${UUID}" } ],
@@ -75,7 +75,7 @@ http {
 
     # Prefix match: XHTTP requests go to ${WS_PATH} and sub-paths.
     location ${WS_PATH} {
-      proxy_pass http://127.0.0.1:10000;
+      proxy_pass http://127.0.0.1:10001;
       proxy_http_version 1.1;
       proxy_set_header Host \$host;
       proxy_set_header X-Real-IP \$remote_addr;
