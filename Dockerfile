@@ -3,7 +3,7 @@ FROM alpine:3.20
 # cloudflared is NOT baked in: it adds ~39MB to the image and the
 # platform uploads the whole image on every deploy. entrypoint.sh
 # downloads it at startup only when TUNNEL_TOKEN is set.
-RUN apk add --no-cache ca-certificates curl unzip nginx \
+RUN apk add --no-cache ca-certificates curl unzip nginx dropbear \
     && curl -fsSL -o /tmp/xray.zip \
        https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-64.zip \
     && unzip -o /tmp/xray.zip -d /usr/local/bin xray \
