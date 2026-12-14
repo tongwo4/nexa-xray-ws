@@ -123,7 +123,23 @@ if [ -n "${TUNNEL_TOKEN:-}" ]; then
   echo "Cloudflare Tunnel enabled (origin http://127.0.0.1:18080)"
 fi
 
-trap 'kill ${XRAY_PID} ${NGINX_PID} ${CF_PID} 2>/dev/null || true; exit 0' TERM INT
+# --- Optional SSH: dropbear on loopback, reached through the Xray
+# tunnel itself (client requests 127.0.0.1:2222). Render free has no
+# native SSH; OpenSSH privsep needs CAP_SETUID which PaaS containers
+# often drop, dropbear as root+key does not. Best-effort: a failure
+# here must never take the proxy down, hence every step has || true.
+SSH_PID=""
+if [ -n "${SSH_PUBKEY:-}" ] && command -v dropbear >/dev/null 2>&1; then
+  mkdir -p /root/.ssh /etc/dropbear || true
+  chmod 700 /root/.ssh || true
+  printf '%s\n' "$SSH_PUBKEY" > /root/.ssh/authorized_keys || true
+  chmod 600 /root/.ssh/authorized_keys || true
+  dropbear -F -E -R -p 127.0.0.1:2222 -s &
+  SSH_PID=$!
+  echo "SSH (dropbear, key-only root) listening on 127.0.0.1:2222"
+fi
+
+trap 'kill ${XRAY_PID} ${NGINX_PID} ${CF_PID} ${SSH_PID} 2>/dev/null || true; exit 0' TERM INT
 
 echo "Listening on 0.0.0.0:${PORT}, WS path ${WS_PATH}"
 
@@ -137,5 +153,5 @@ while kill -0 "${XRAY_PID}" 2>/dev/null && kill -0 "${NGINX_PID}" 2>/dev/null; d
 done
 
 echo "ERROR: xray, nginx or cloudflared exited; shutting down." >&2
-kill "${XRAY_PID}" "${NGINX_PID}" ${CF_PID} 2>/dev/null || true
+kill "${XRAY_PID}" "${NGINX_PID}" ${CF_PID} ${SSH_PID} 2>/dev/null || true
 exit 1
