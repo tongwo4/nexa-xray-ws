@@ -66,6 +66,12 @@ http {
   uwsgi_temp_path /tmp/uwsgi;
   scgi_temp_path /tmp/scgi;
 
+  # Reuse loopback connections across packet-up POSTs.
+  upstream xray {
+    server 127.0.0.1:10001;
+    keepalive 8;
+  }
+
   server {
     listen 0.0.0.0:${PORT};
     # Fixed loopback port so an optional Cloudflare Tunnel has a
@@ -75,8 +81,9 @@ http {
 
     # Prefix match: XHTTP requests go to ${WS_PATH} and sub-paths.
     location ${WS_PATH} {
-      proxy_pass http://127.0.0.1:10001;
+      proxy_pass http://xray;
       proxy_http_version 1.1;
+      proxy_set_header Connection "";
       proxy_set_header Host \$host;
       proxy_set_header X-Real-IP \$remote_addr;
       proxy_buffering off;
